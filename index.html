@@ -896,5 +896,6 @@ let ERR_BUSY=false;function reportarErro(m){if(ERR_BUSY)return;ERR_BUSY=true;api
 addEventListener('error',e=>reportarErro(e.message||'Erro de script'));addEventListener('unhandledrejection',e=>reportarErro((e.reason&&e.reason.message)||e.reason||'Promessa rejeitada'));
 detectarServidor().then(()=>OFF?lSemear():null).then(()=>api('/api/me')).then(d=>setUser(d.utilizador)).catch(()=>{}).finally(()=>{if(OFF)$('#offb').style.display='block';nvb();render()});
 </script>
+   
 </body>
 </html>

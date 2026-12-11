@@ -506,7 +506,7 @@ function negCaducou(n){const u=n.propostas[n.propostas.length-1];return n.estado
 function negErro(m){const e=$('#nerr');if(e){e.textContent=m;e.style.display='block'}else alert(m)}
 function negRender(id,p){
  const el=$('#neg');if(!el)return;el.dataset.id=id;
- const n=negLer(id),minimo=negMinimo(p),eu=negEu(),ult=n.propostas[n.propostas.length-1];
+ const n=negPrazo(id,negLer(id)),minimo=negMinimo(p),eu=negEu(),ult=n.propostas[n.propostas.length-1];
  const cont={cliente:n.propostas.filter(x=>x.de=='cliente').length,prestador:n.propostas.filter(x=>x.de=='prestador').length};
  const aceites=n.aceites||[];
  const caducou=negCaducou(n);
@@ -516,8 +516,22 @@ function negRender(id,p){
   corpo=`<p>Acordo final: <b>${money(v)}</b></p><div class="row"><span class="mu">Cliente paga (preço + 3%)</span><b>${money(v*1.03)}</b></div><div class="row"><span class="mu">Prestador recebe (preço − 12%)</span><b>${money(v*0.88)}</b></div>`;
   corpo+=eu=='cliente'?`<div class="hb" style="margin-top:12px"><button class="btn s" onclick="negDepositar(${id})">Depositar na plataforma</button></div>`:'<p class="mu sm">Aguarda o depósito do cliente.</p>';
  } else if(n.estado=='retido'){
-  corpo=`<p>Valor de <b>${money(ult.valor)}</b> retido na plataforma até à conclusão do trabalho.</p><p class="mu sm">Se o cliente não confirmar a conclusão, o valor é libertado automaticamente após 7 dias.</p><p class="mu sm">Pagamento ainda simulado: a ligação ao M-Pesa, e-Mola ou mKesh não está feita.</p>`;
- } else if(n.estado=='fechada'){
+  const v=ult.valor;
+  corpo=`<p>Valor de <b>${money(v)}</b> retido na plataforma.</p><p class="mu sm">Libertação ao prestador: ${money(v*0.88)} (preço − 12%).</p>`;
+  if(!n.concluidoEm){
+   corpo+=eu=='prestador'?`<div class="hb" style="margin-top:12px"><button class="btn s" onclick="negConcluir(${id})">Marcar trabalho como concluído</button></div>`:'<p class="mu sm" style="margin-top:8px">Aguarda a conclusão do trabalho pelo prestador.</p>';
+  } else {
+   const fim=new Date(n.concluidoEm+7*864e5).toLocaleDateString('pt-PT');
+   corpo+=`<p class="mu sm">Trabalho marcado como concluído em ${new Date(n.concluidoEm).toLocaleDateString('pt-PT')}. Libertação automática em ${fim} se o cliente não confirmar.</p>`;
+   if(eu=='cliente')corpo+=`<div style="margin-top:12px"><select id="negn" style="width:100%"><option value="">Nota do trabalho (1 a 5)</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><textarea id="negt" rows="2" placeholder="Feedback sobre o trabalho (opcional)" style="width:100%;margin-top:8px"></textarea><div class="hb" style="margin-top:8px"><button class="btn s" onclick="negLiberar(${id})">Confirmar conclusão e libertar</button></div><p id="nerr" class="mu sm" style="color:var(--text-danger);display:none;margin-top:8px"></p></div>`;
+   else corpo+='<p class="mu sm" style="margin-top:8px">A aguardar a confirmação do cliente.</p>';
+  }
+  corpo+='<p class="mu sm" style="margin-top:8px">Pagamento ainda simulado: a ligação ao M-Pesa, e-Mola ou mKesh não está feita.</p>';
+ } else if(n.estado=='libertado'){
+  const f=n.feedback||{};
+  corpo=`<p>Valor libertado ao prestador: <b>${money(ult.valor*0.88)}</b>${n.automatico?' (libertação automática após 7 dias)':''}.</p>`;
+  if(f.nota)corpo+=`<p class="mu sm">Feedback do cliente: ${'★'.repeat(f.nota)}${f.texto?' — '+esc(f.texto):''}</p>`;
+} else if(n.estado=='fechada'){
   corpo='<p>Sem acordo. O pedido fecha sem consequências. Pode escolher outro prestador.</p>';
  } else if(caducou){
   corpo='<p>A proposta caducou sem resposta. Pode escolher outro prestador.</p>';
@@ -551,6 +565,9 @@ function negPropor(id){
 }
 function negAceitar(id){const n=negLer(id),eu=negEu();n.aceites=n.aceites||[];if(!n.aceites.includes(eu))n.aceites.push(eu);if(n.aceites.includes('cliente')&&n.aceites.includes('prestador'))n.estado='acordo';negGravar(id,n);negRender(id,S.negP)}
 function negRecusar(id){const n=negLer(id);n.estado='fechada';negGravar(id,n);negRender(id,S.negP)}
+function negPrazo(id,n){if(n.estado=='retido'&&n.concluidoEm&&Date.now()-n.concluidoEm>7*864e5){n.estado='libertado';n.automatico=true;n.libertadoEm=Date.now();negGravar(id,n)}return n}
+function negConcluir(id){const n=negLer(id);n.concluidoEm=Date.now();negGravar(id,n);negRender(id,S.negP)}
+function negLiberar(id){const n=negLer(id),nota=+$('#negn').value,texto=($('#negt').value||'').trim();if(!nota)return negErro('Escolha uma nota para o trabalho.');n.estado='libertado';n.libertadoEm=Date.now();n.feedback={nota,texto};negGravar(id,n);negRender(id,S.negP)}
 function negDepositar(id){const n=negLer(id);n.estado='retido';negGravar(id,n);negRender(id,S.negP)}
 async function carregarChat(id){try{const d=await api('/api/mensagens/'+id);S.msgs=d.mensagens.map(m=>({f:m.eu?'u':'p',t:m.texto}));const p=d.pessoa;at('#chnm',esc(p.nome));at('#chav',ini(p.nome));at('#chsb',(p.prestador?'Prestador':'Cliente')+' · '+esc(p.provincia||''));draw();S.negP=p;const ne=$('#neg');if(ne&&ne.dataset.id!=id)negRender(id,p);if(negEu()=='prestador'&&S.user&&S.meuMinUid!=S.user.id){S.meuMinUid=S.user.id;api('/api/pessoas/'+S.user.id).then(x=>{S.meuMin=+(x.pessoa.preco_min||0);const ne2=$('#neg');if(ne2&&ne2.dataset.id==id)negRender(id,p)}).catch(()=>{})}}catch(e){at('#ch',`<div class="warn">${esc(e.message)}</div>`)}}
 V.mensagens=()=>`${ph('Mensagens','As suas conversas com clientes e prestadores.',['#/painel','Painel'])}<section class="pg"><div class="w"><div class="grid" id="lst"><p class="mu">A carregar...</p></div></div></section>`;

@@ -528,7 +528,7 @@ function negRender(id,p){
    const podeContra=cont[eu]<NEG_RONDAS;
    corpo+=`<div style="margin-top:12px"><input id="negv" type="number" min="${minimo}" step="1" placeholder="Valor em MZN" style="width:100%"><div class="hb" style="margin-top:8px"><button class="btn s" onclick="negPropor(${id})" ${podeContra?'':'disabled'}>${ult?'Contrapor':'Propor valor'}</button>${ult?`<button class="btn s" onclick="negAceitar(${id})">Aceitar</button>`:''}<button class="btn o s" onclick="negRecusar(${id})">Recusar</button></div><p id="nerr" class="mu sm" style="color:var(--text-danger);display:none;margin-top:8px"></p></div>`;
   } else {
-   corpo+='<p class="mu sm" style="margin-top:8px">A aguardar resposta da outra parte.</p>';
+   corpo+=`<p class="mu sm" style="margin-top:8px">A aguardar resposta da outra parte.</p><div class="hb" style="margin-top:8px"><button class="btn o s" onclick="negRecusar(${id})">Recusar negociação</button></div>`;
   }
  }
  el.innerHTML=`<div class="card fm" style="margin:0 0 14px"><h3>Negociação</h3>${corpo}</div>`;

@@ -508,6 +508,7 @@ function negRender(id,p){
  const el=$('#neg');if(!el)return;el.dataset.id=id;
  const n=negLer(id),minimo=negMinimo(p),eu=negEu(),ult=n.propostas[n.propostas.length-1];
  const cont={cliente:n.propostas.filter(x=>x.de=='cliente').length,prestador:n.propostas.filter(x=>x.de=='prestador').length};
+ const aceites=n.aceites||[];
  const caducou=negCaducou(n);
  let corpo='';
  if(n.estado=='acordo'){
@@ -521,15 +522,21 @@ function negRender(id,p){
  } else if(caducou){
   corpo='<p>A proposta caducou sem resposta. Pode escolher outro prestador.</p>';
  } else {
+  const vez=negVez(n)==eu;
+  const meAceitou=aceites.includes(eu);
+  const outraAceitou=aceites.some(x=>x!=eu);
   corpo=ult?`<p>Última proposta de ${ult.de=='cliente'?'cliente':'prestador'}: <b>${money(ult.valor)}</b></p>`:'<p class="mu">Ainda sem propostas. O cliente pode propor um valor.</p>';
   corpo+=`<p class="mu sm">Preço mínimo do prestador: ${money(minimo)}. Propostas por lado: cliente ${cont.cliente} de ${NEG_RONDAS}, prestador ${cont.prestador} de ${NEG_RONDAS}. Prazo de resposta: ${negPrazoH(n)} horas.</p>`;
   if(!ult&&eu=='cliente')corpo+=`<label class="mu sm" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" ${n.urgente?'checked':''} onchange="negUrgente(${id},this.checked)"> Pedido urgente (resposta em 2 horas)</label>`;
-  if(negVez(n)==eu){
-   const podeContra=cont[eu]<NEG_RONDAS;
-   corpo+=`<div style="margin-top:12px"><input id="negv" type="number" min="${minimo}" step="1" placeholder="Valor em MZN" style="width:100%"><div class="hb" style="margin-top:8px"><button class="btn s" onclick="negPropor(${id})" ${podeContra?'':'disabled'}>${ult?'Contrapor':'Propor valor'}</button>${ult?`<button class="btn s" onclick="negAceitar(${id})">Aceitar</button>`:''}<button class="btn o s" onclick="negRecusar(${id})">Recusar</button></div><p id="nerr" class="mu sm" style="color:var(--text-danger);display:none;margin-top:8px"></p></div>`;
-  } else {
-   corpo+=`<p class="mu sm" style="margin-top:8px">A aguardar resposta da outra parte.</p><div class="hb" style="margin-top:8px"><button class="btn o s" onclick="negRecusar(${id})">Recusar negociação</button></div>`;
+  if((!ult&&eu=='cliente')||(ult&&vez&&!meAceitou)){
+   const podeContra=!ult||cont[eu]<NEG_RONDAS;
+   corpo+=`<div style="margin-top:12px"><input id="negv" type="number" min="${minimo}" step="1" placeholder="Valor em MZN" style="width:100%"><div class="hb" style="margin-top:8px"><button class="btn s" onclick="negPropor(${id})" ${podeContra?'':'disabled'}>${ult?'Contrapor':'Propor valor'}</button></div><p id="nerr" class="mu sm" style="color:var(--text-danger);display:none;margin-top:8px"></p></div>`;
   }
+  if(ult){
+   if(meAceitou)corpo+='<p class="mu sm" style="margin-top:8px">Aceitou esta proposta. A aguardar a confirmação da outra parte.</p>';
+   else corpo+=`<div class="hb" style="margin-top:8px"><button class="btn s" onclick="negAceitar(${id})">Aceitar</button></div>`+(outraAceitou?'<p class="mu sm" style="margin-top:8px">A outra parte já aceitou. Aceite para fechar o acordo.</p>':(!vez?'<p class="mu sm" style="margin-top:8px">A aguardar resposta da outra parte.</p>':''));
+  }
+  corpo+=`<div class="hb" style="margin-top:8px"><button class="btn o s" onclick="negRecusar(${id})">Recusar negociação</button></div>`;
  }
  el.innerHTML=`<div class="card fm" style="margin:0 0 14px"><h3>Negociação</h3>${corpo}</div>`;
 }
@@ -540,9 +547,9 @@ function negPropor(id){
  if(!v||v<=0)return negErro('Escreva um valor válido.');
  if(v<minimo)return negErro('Valor abaixo do preço mínimo do prestador ('+money(minimo)+').');
  if(n.propostas.filter(x=>x.de==eu).length>=NEG_RONDAS)return negErro('Já fez o máximo de propostas.');
- n.propostas.push({de:eu,valor:v,quando:Date.now()});negGravar(id,n);negRender(id,S.negP);
+ n.propostas.push({de:eu,valor:v,quando:Date.now()});n.aceites=[];negGravar(id,n);negRender(id,S.negP);
 }
-function negAceitar(id){const n=negLer(id);n.estado='acordo';negGravar(id,n);negRender(id,S.negP)}
+function negAceitar(id){const n=negLer(id),eu=negEu();n.aceites=n.aceites||[];if(!n.aceites.includes(eu))n.aceites.push(eu);if(n.aceites.includes('cliente')&&n.aceites.includes('prestador'))n.estado='acordo';negGravar(id,n);negRender(id,S.negP)}
 function negRecusar(id){const n=negLer(id);n.estado='fechada';negGravar(id,n);negRender(id,S.negP)}
 function negDepositar(id){const n=negLer(id);n.estado='retido';negGravar(id,n);negRender(id,S.negP)}
 async function carregarChat(id){try{const d=await api('/api/mensagens/'+id);S.msgs=d.mensagens.map(m=>({f:m.eu?'u':'p',t:m.texto}));const p=d.pessoa;at('#chnm',esc(p.nome));at('#chav',ini(p.nome));at('#chsb',(p.prestador?'Prestador':'Cliente')+' · '+esc(p.provincia||''));draw();S.negP=p;const ne=$('#neg');if(ne&&ne.dataset.id!=id)negRender(id,p);if(negEu()=='prestador'&&S.user&&S.meuMinUid!=S.user.id){S.meuMinUid=S.user.id;api('/api/pessoas/'+S.user.id).then(x=>{S.meuMin=+(x.pessoa.preco_min||0);const ne2=$('#neg');if(ne2&&ne2.dataset.id==id)negRender(id,p)}).catch(()=>{})}}catch(e){at('#ch',`<div class="warn">${esc(e.message)}</div>`)}}

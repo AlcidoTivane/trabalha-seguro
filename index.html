@@ -719,11 +719,12 @@ async function sbApi(url,o={}){
  }
 
  if(url=='/api/login'&&m=='POST'){
-  const id=tx(b.identificador).toLowerCase(),tel=lTel(id);
-  let email=id;
-  if(tel){const {data:em}=await SB.rpc('email_por_telefone',{p_tel:tel});if(!em)lErr('Email/telefone ou senha incorrectos. Se ainda não tem conta, crie uma.');email=em}
-  const {error:es}=await SB.auth.signInWithPassword({email,password:b.senha||''});
-  if(es)lErr('Email/telefone ou senha incorrectos. Se ainda não tem conta, crie uma.');
+  const id=tx(b.identificador),tel=lTel(id);
+  let emails=[id,id.toLowerCase()];
+  if(tel){const {data:em}=await SB.rpc('email_por_telefone',{p_tel:tel});if(!em)lErr('Email/telefone ou senha incorrectos. Se ainda não tem conta, crie uma.');emails=[em]}
+  let entrou=false;
+  for(const e of [...new Set(emails)]){const {error:es}=await SB.auth.signInWithPassword({email:e,password:b.senha||''});if(!es){entrou=true;break}}
+  if(!entrou)lErr('Email/telefone ou senha incorrectos. Se ainda não tem conta, crie uma.');
   const p=await sbEu();
   if(p&&p.estado=='suspenso'){await SB.auth.signOut();lErr('Conta suspensa. Contacte o suporte.')}
   return{utilizador:sbPub(p)};

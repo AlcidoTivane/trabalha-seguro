@@ -895,7 +895,6 @@ addEventListener('hashchange',()=>render());
 let ERR_BUSY=false;function reportarErro(m){if(ERR_BUSY)return;ERR_BUSY=true;api('/api/erros',{method:'POST',body:{mensagem:String(m).slice(0,500),pagina:location.hash}}).catch(()=>{}).finally(()=>{ERR_BUSY=false})}
 addEventListener('error',e=>reportarErro(e.message||'Erro de script'));addEventListener('unhandledrejection',e=>reportarErro((e.reason&&e.reason.message)||e.reason||'Promessa rejeitada'));
 detectarServidor().then(()=>OFF?lSemear():null).then(()=>api('/api/me')).then(d=>setUser(d.utilizador)).catch(()=>{}).finally(()=>{if(OFF)$('#offb').style.display='block';nvb();render()});
-</script>
-   
+</script> 
 </body>
 </html>
